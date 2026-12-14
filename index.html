@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nature's Serpentine | Semi-Realistic Snake Game</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        body {
+            background: #0d130e;
+            color: #f0f5f1;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            background-image: radial-gradient(circle at 50% 30%, #172b1b 0%, #080d09 100%);
+        }
+        #game-wrapper {
+            position: relative;
+            background: #111a12;
+            border: 4px solid #5a7d52;
+            border-radius: 12px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.7), 0 0 20px rgba(80, 140, 70, 0.25);
+            padding: 10px;
+        }
+        #header-hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 15px;
+            font-size: 16px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            border-bottom: 2px solid #2d452d;
+            margin-bottom: 10px;
+        }
+        .hud-item {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: 1px solid #3d5a39;
+        }
+        .stat-val {
+            color: #7ef274;
+            text-shadow: 0 0 8px rgba(126, 242, 116, 0.4);
+        }
+        canvas {
+            display: block;
+            background: #1e281b;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        #overlay-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 16, 11, 0.9);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            text-align: center;
+            padding: 20px;
+        }
+        h1 {
+            font-size: 34px;
+            color: #8ce673;
+            text-shadow: 0 2px 10px rgba(140, 230, 115, 0.3);
+            margin-bottom: 5px;
+            letter-spacing: 2px;
+        }
+        .subtitle {
+            font-size: 13px;
+            color: #8da488;
+            margin-bottom: 20px;
+        }
+        .setup-section {
+            background: rgba(25, 40, 27, 0.8);
+            border: 1px solid #41613b;
+            border-radius: 10px;
+            padding: 16px;
+            width: 90%;
+            max-width: 420px;
+            margin-bottom: 25px;
+        }
+        .setup-label {
+            font-size: 13px;
+            text-transform: uppercase;
+            color: #a7cca0;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+        .options-row {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+        .opt-btn {
+            flex: 1;
+            background: #192a1c;
+            border: 2px solid #385434;
+            color: #b0d0a9;
+            padding: 8px 6px;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: bold;
+        }
+        .opt-btn:hover {
+            border-color: #79b867;
+            background: #233b27;
+        }
+        .opt-btn.active {
+            background: #477a3d;
+            border-color: #92e67a;
+            color: #fff;
+            box-shadow: 0 0 10px rgba(126, 242, 116, 0.3);
+        }
+        .start-btn {
+            background: linear-gradient(135deg, #53983f, #3b742a);
+            color: white;
+            border: none;
+            padding: 14px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(60, 120, 45, 0.4);
+            transition: transform 0.1s, box-shadow 0.2s;
+        }
+        .start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(90, 180, 70, 0.5);
+        }
+        .start-btn:active {
+            transform: translateY(1px);
+        }
+        .hidden {
+            display: none !important;
+        }
+        #controls-tip {
+            margin-top: 15px;
+            font-size: 12px;
+            color: #70856d;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <div id="header-hud">
+        <div class="hud-item">SCORE: <span id="score" class="stat-val">0</span></div>
+        <div id="fruit-target" style="font-size: 13px; color: #b1cfab;">TARGET: <span id="target-fruit" style="color: #ffda73;">ANY FRUIT</span></div>
+        <div class="hud-item">HIGH: <span id="high-score" class="stat-val">0</span></div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="560"></canvas>
+
+    <!-- Overlay Screen (Start & Game Over) -->
+    <div id="overlay-screen">
+        <h1 id="screen-title">SERPENTINE</h1>
+        <p class="subtitle" id="screen-desc">Semi-Realistic Wildlife Survival Game</p>
+
+        <div class="setup-section" id="setup-controls">
+            <div class="setup-label">1. Choose Snake Color</div>
+            <div class="options-row" id="color-options">
+                <button class="opt-btn active" data-color="emerald">Emerald Green</button>
+                <button class="opt-btn" data-color="coral">Coral Red</button>
+                <button class="opt-btn" data-color="golden">Golden Python</button>
+            </div>
+
+            <div class="setup-label">2. Choose Snake Species (Type)</div>
+            <div class="options-row" id="type-options">
+                <button class="opt-btn active" data-type="viper">
+                    Smooth Viper<br><span style="font-size: 10px; font-weight: normal; color: #b1d6ab;">Agile &amp; Slender</span>
+                </button>
+                <button class="opt-btn" data-type="diamondback">
+                    Diamondback<br><span style="font-size: 10px; font-weight: normal; color: #b1d6ab;">Thick &amp; Broad Scales</span>
+                </button>
+            </div>
+        </div>
+
+        <button id="action-btn" class="start-btn">ENTER ARENA</button>
+        <p id="controls-tip">Move with <b>ARROW KEYS</b> or <b>W A S D</b></p>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const overlay = document.getElementById('overlay-screen');
+    const screenTitle = document.getElementById('screen-title');
+    const screenDesc = document.getElementById('screen-desc');
+    const setupControls = document.getElementById('setup-controls');
+    const actionBtn = document.getElementById('action-btn');
+    const scoreEl = document.getElementById('score');
+    const highScoreEl = document.getElementById('high-score');
+    const targetFruitEl = document.getElementById('target-fruit');
+
+    // Grid details
+    const GRID_SIZE = 20;
+    const COLS = canvas.width / GRID_SIZE; // 40
+    const ROWS = canvas.height / GRID_SIZE; // 28
+
+    // State Variables
+    let snake = [];
+    let direction = { x: 1, y: 0 };
+    let nextDirection = { x: 1, y: 0 };
+    let fruits = [];
+    let score = 0;
+    let highScore = localStorage.getItem('snakeRealisticHighScore') || 0;
+    highScoreEl.textContent = highScore;
+    let gameLoopInterval;
+    let gameRunning = false;
+
+    // Snake settings selected by player
+    let selectedColor = 'emerald'; // emerald, coral, golden
+    let selectedType = 'viper'; // viper, diamondback
+    let gameSpeed = 90; // ms per tick
+
+    // Synthesizer Audio Context for Sound Effects
+    let audioCtx;
+    function playSound(type) {
+        try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'eat') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(880, now + 0.15);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'crash') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(120, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.4);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            } else if (type === 'turn') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(240, now);
+                osc.frequency.setValueAtTime(260, now + 0.04);
+                gain.gain.setValueAtTime(0.04, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+                osc.start(now);
+                osc.stop(now + 0.06);
+            }
+        } catch (e) {}
+    }
+
+    // Color Palettes
+    const PALETTES = {
+        emerald: {
+            head: '#1b8034',
+            headHighlight: '#4ade5e',
+            belly: '#265427',
+            pattern: '#144e23',
+            scaleHighlight: '#68f07c',
+            tongue: '#ff3344',
+            eye: '#ffcc00'
+        },
+        coral: {
+            head: '#cc241d',
+            headHighlight: '#ff5447',
+            belly: '#451010',
+            pattern: '#1c1717',
+            scaleHighlight: '#ff9c38',
+            tongue: '#222',
+            eye: '#ffffff'
+        },
+        golden: {
+            head: '#c48f14',
+            headHighlight: '#ffd359',
+            belly: '#523a07',
+            pattern: '#6b4600',
+            scaleHighlight: '#ffe58f',
+            tongue: '#ff3355',
+            eye: '#111111'
+        }
+    };
+
+    // UI Interactive Selection
+    document.querySelectorAll('#color-options .opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#color-options .opt-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedColor = btn.dataset.color;
+        });
+    });
+
+    document.querySelectorAll('#type-options .opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('#type-options .opt-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedType = btn.dataset.type;
+        });
+    });
+
+    actionBtn.addEventListener('click', startGame);
+
+    // Keyboard Controls
+    window.addEventListener('keydown', e => {
+        if (!gameRunning) return;
+        switch (e.code) {
+            case 'ArrowUp':
+            case 'KeyW':
+                if (direction.y === 0) { nextDirection = { x: 0, y: -1 }; playSound('turn'); }
+                break;
+            case 'ArrowDown':
+            case 'KeyS':
+                if (direction.y === 0) { nextDirection = { x: 0, y: 1 }; playSound('turn'); }
+                break;
+            case 'ArrowLeft':
+            case 'KeyA':
+                if (direction.x === 0) { nextDirection = { x: -1, y: 0 }; playSound('turn'); }
+                break;
+            case 'ArrowRight':
+            case 'KeyD':
+                if (direction.x === 0) { nextDirection = { x: 1, y: 0 }; playSound('turn'); }
+                break;
+        }
+    });
+
+    function startGame() {
+        overlay.classList.add('hidden');
+        score = 0;
+        scoreEl.textContent = score;
+        direction = { x: 1, y: 0 };
+        nextDirection = { x: 1, y: 0 };
+
+        // Viper is sleek and fast; Diamondback is slower, heavy, with different scale graphics
+        gameSpeed = selectedType === 'viper' ? 85 : 105;
+
+        // Initialize Snake at center
+        const startX = Math.floor(COLS / 3);
+        const startY = Math.floor(ROWS / 2);
+        snake = [];
+        for (let i = 5; i >= 0; i--) {
+            snake.push({ x: startX - i, y: startY });
+        }
+
+        // Generate starting fruits (Ensure diversity of apples, oranges, watermelons)
+        fruits = [];
+        spawnFruit('apple');
+        spawnFruit('orange');
+        spawnFruit('watermelon');
+
+        gameRunning = true;
+        if (gameLoopInterval) clearInterval(gameLoopInterval);
+        gameLoopInterval = setInterval(tick, gameSpeed);
+    }
+
+    function spawnFruit(forcedType = null) {
+        const types = ['apple', 'orange', 'watermelon'];
+        const type = forcedType || types[Math.floor(Math.random() * types.length)];
+
+        let attempts = 0;
+        while (attempts < 100) {
+            const x = Math.floor(Math.random() * (COLS - 2)) + 1;
+            const y = Math.floor(Math.random() * (ROWS - 2)) + 1;
+
+            // Check no collision with snake or existing fruit
+            const onSnake = snake.some(segment => segment.x === x && segment.y === y);
+            const onFruit = fruits.some(f => f.x === x && f.y === y);
+
+            if (!onSnake && !onFruit) {
+                fruits.push({ x, y, type });
+                break;
+            }
+            attempts++;
+        }
+    }
+
+    function tick() {
+        direction = nextDirection;
+        const head = snake[0];
+        const newHead = {
+            x: head.x + direction.x,
+            y: head.y + direction.y
+        };
+
+        // Check Wall Collision
+        if (newHead.x < 1 || newHead.x >= COLS - 1 || newHead.y < 1 || newHead.y >= ROWS - 1) {
+            gameOver();
+            return;
+        }
+
+        // Check Self Collision
+        for (let i = 0; i < snake.length; i++) {
+            if (newHead.x === snake[i].x && newHead.y === snake[i].y) {
+                gameOver();
+                return;
+            }
+        }
+
+        snake.unshift(newHead);
+
+        // Check Fruit Collision
+        let ateFruit = false;
+        for (let i = fruits.length - 1; i >= 0; i--) {
+            const f = fruits[i];
+            if (newHead.x === f.x && newHead.y === f.y) {
+                ateFruit = true;
+                const points = f.type === 'watermelon' ? 30 : (f.type === 'orange' ? 20 : 10);
+                score += points;
+                scoreEl.textContent = score;
+                playSound('eat');
+                fruits.splice(i, 1);
+                spawnFruit(); // spawn replacement
+                break;
+            }
+        }
+
+        if (!ateFruit) {
+            snake.pop();
+        }
+
+        draw();
+    }
+
+    function gameOver() {
+        gameRunning = false;
+        clearInterval(gameLoopInterval);
+        playSound('crash');
+
+        if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('snakeRealisticHighScore', highScore);
+            highScoreEl.textContent = highScore;
+        }
+
+        screenTitle.textContent = "GAME OVER";
+        screenTitle.style.color = "#ff4a4a";
+        screenDesc.innerHTML = `Your Snake reached length <b>${snake.length}</b><br>Final Score: <b style="color:#7ef274;">${score}</b>`;
+        setupControls.classList.remove('hidden');
+        actionBtn.textContent = "RESPAWN";
+        overlay.classList.remove('hidden');
+    }
+
+    // Render Function
+    function draw() {
+        // Clear & Draw Arena Ground Texture
+        ctx.fillStyle = '#1c2919'; // Rich dark soil
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Subtle ground texture / grid pavers
+        ctx.strokeStyle = 'rgba(38, 56, 34, 0.4)';
+        ctx.lineWidth = 1;
+        for (let x = GRID_SIZE; x < canvas.width; x += GRID_SIZE) {
+            ctx.beginPath();
+            ctx.moveTo(x, GRID_SIZE);
+            ctx.lineTo(x, canvas.height - GRID_SIZE);
+            ctx.stroke();
+        }
+        for (let y = GRID_SIZE; y < canvas.height; y += GRID_SIZE) {
+            ctx.beginPath();
+            ctx.moveTo(GRID_SIZE, y);
+            ctx.lineTo(canvas.width - GRID_SIZE, y);
+            ctx.stroke();
+        }
+
+        // Draw Stone Border Walls
+        ctx.fillStyle = '#3a4a35';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+        ctx.shadowBlur = 8;
+        ctx.fillRect(0, 0, canvas.width, GRID_SIZE); // Top
+        ctx.fillRect(0, canvas.height - GRID_SIZE, canvas.width, GRID_SIZE); // Bottom
+        ctx.fillRect(0, 0, GRID_SIZE, canvas.height); // Left
+        ctx.fillRect(canvas.width - GRID_SIZE, 0, GRID_SIZE, canvas.height); // Right
+        ctx.shadowBlur = 0;
+
+        // Render Fruits with 3D lighting, stems, shadows
+        fruits.forEach(f => {
+            const cx = f.x * GRID_SIZE + GRID_SIZE / 2;
+            const cy = f.y * GRID_SIZE + GRID_SIZE / 2;
+            const r = GRID_SIZE * 0.45;
+
+            // Fruit shadow
+            ctx.fillStyle = 'rgba(10, 20, 10, 0.45)';
+            ctx.beginPath();
+            ctx.ellipse(cx + 2, cy + 3, r * 1.1, r * 0.7, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (f.type === 'apple') {
+                // Shiny Red Apple
+                const grad = ctx.createRadialGradient(cx - 2, cy - 2, 2, cx, cy, r);
+                grad.addColorStop(0, '#ff6b6b');
+                grad.addColorStop(0.4, '#e61e1e');
+                grad.addColorStop(1, '#800808');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(cx, cy + 1, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Leaf & Stem
+                ctx.strokeStyle = '#5a3d16';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - r);
+                ctx.quadraticCurveTo(cx - 3, cy - r - 5, cx - 2, cy - r - 6);
+                ctx.stroke();
+
+                ctx.fillStyle = '#4ea832';
+                ctx.beginPath();
+                ctx.ellipse(cx + 3, cy - r - 3, 4, 2, Math.PI / 4, 0, Math.PI * 2);
+                ctx.fill();
+
+            } else if (f.type === 'orange') {
+                // Textured Orange
+                const grad = ctx.createRadialGradient(cx - 2, cy - 2, 2, cx, cy, r);
+                grad.addColorStop(0, '#ffaa33');
+                grad.addColorStop(0.5, '#e66b00');
+                grad.addColorStop(1, '#943900');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Dimpled pores and tiny leaf
+                ctx.fillStyle = '#fff';
+                ctx.globalAlpha = 0.15;
+                ctx.fillRect(cx - 3, cy - 2, 1, 1);
+                ctx.fillRect(cx + 2, cy + 2, 1, 1);
+                ctx.fillRect(cx - 1, cy + 3, 1, 1);
+                ctx.globalAlpha = 1.0;
+
+                ctx.fillStyle = '#2d6e1b';
+                ctx.beginPath();
+                ctx.ellipse(cx + 1, cy - r - 1, 3, 1.5, -Math.PI / 6, 0, Math.PI * 2);
+                ctx.fill();
+
+            } else if (f.type === 'watermelon') {
+                // Striped Watermelon
+                ctx.save();
+                ctx.translate(cx, cy);
+                
+                // Base green rind
+                const grad = ctx.createRadialGradient(-1, -1, 2, 0, 0, r);
+                grad.addColorStop(0, '#4aa32b');
+                grad.addColorStop(0.7, '#246110');
+                grad.addColorStop(1, '#113306');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, r * 1.15, r * 0.95, Math.PI / 6
